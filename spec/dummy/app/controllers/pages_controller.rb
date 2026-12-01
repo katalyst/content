@@ -9,11 +9,15 @@ class PagesController < ApplicationController
   attr_reader :page, :version
 
   def show
-    render locals: { page:, version: }
+    respond_to do |format|
+      format.html { render locals: { page:, version: } }
+    end
   end
 
   def preview
-    render :show, locals: { page:, version: }
+    respond_to do |format|
+      format.html { render :show, locals: { page:, version: } }
+    end
   end
 
   private

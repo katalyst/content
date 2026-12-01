@@ -21,7 +21,11 @@ module Katalyst
 
       def create
         if item.save
-          render :update, locals: { editor:, item:, previous: @container.items.build(type: item.type) }
+          previous = @container.items.build(type: item.type)
+
+          respond_to do |format|
+            format.turbo_stream { render :update, locals: { editor:, item:, previous: } }
+          end
         else
           store_attachments(item)
 
@@ -36,7 +40,9 @@ module Katalyst
           previous = @item
           @item    = @item.dup.tap(&:save!)
 
-          render locals: { editor:, item:, previous: }
+          respond_to do |format|
+            format.turbo_stream { render locals: { editor:, item:, previous: } }
+          end
         else
           store_attachments(item)
 
@@ -78,7 +84,11 @@ module Katalyst
       end
 
       def render_editor(**)
-        render(:edit, locals: { item_editor: editor.item_editor(item:) }, **)
+        respond_to do |format|
+          format.any(:html, :turbo_stream) do
+            render(:edit, locals: { item_editor: editor.item_editor(item:) }, **)
+          end
+        end
       end
 
       # Ensure that any attachments are stored before the item is returned to

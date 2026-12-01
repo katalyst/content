@@ -6,10 +6,10 @@ module Katalyst
       def update
         item.attributes = item_params
 
-        if item.valid?
-          render :update, locals: { item_editor: }
-        else
-          render :update, locals: { item_editor: }, status: :unprocessable_content
+        status = item.valid? ? :ok : :unprocessable_content
+
+        respond_to do |format|
+          format.turbo_stream { render :update, locals: { item_editor: }, status: }
         end
       end
       alias_method :create, :update
