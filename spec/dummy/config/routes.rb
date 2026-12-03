@@ -9,11 +9,13 @@ Rails.application.routes.draw do
     resources :pages
   end
 
-  resources :pages, param: :slug, only: :show, path: "" do
-    get :preview, on: :member
+  constraints PageRequest::Constraints do
+    resources :pages, path: "", only: %i[show], param: :slug, constraints: { format: :html } do
+      get :preview, on: :member
+    end
   end
 
-  resolve("Page") { |page| page_path(page.slug) }
+  resolve("Page") { |page, options| [:page, { slug: page.slug, **options }] }
 
   root to: "home#index"
 end

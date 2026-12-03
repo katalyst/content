@@ -8,6 +8,8 @@ class Page < ApplicationRecord
 
   before_validation :initialize_slug
 
+  def to_s = title.presence || "Page ##{id}"
+
   private
 
   def initialize_slug

@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 class PagesController < ApplicationController
+  include PageRequest
+
   helper Katalyst::Content::FrontendHelper
 
-  before_action :set_page
   before_action :set_version
 
-  attr_reader :page, :version
+  attr_reader :version
 
   def show
     respond_to do |format|
@@ -15,16 +16,16 @@ class PagesController < ApplicationController
   end
 
   def preview
+    raise ActiveRecord::RecordNotFound unless admin_signed_in?
+
+    return redirect_to(action: :show, status: :see_other) if page.state == "published"
+
     respond_to do |format|
       format.html { render :show, locals: { page:, version: } }
     end
   end
 
   private
-
-  def set_page
-    @page = Page.find_by!(slug: params.expect(:slug))
-  end
 
   def set_version
     @version = action_name == "preview" ? page.draft_version : page.published_version
