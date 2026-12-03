@@ -43,7 +43,9 @@ class PagesController < ApplicationController
   def show
     raise ActiveRecord::RecordNotFound unless page.published?
 
-    render locals: { page:, version: }
+    respond_to do |format|
+      format.html { render locals: { page:, version: } }
+    end
   end
 
   def preview
@@ -51,7 +53,9 @@ class PagesController < ApplicationController
 
     return redirect_to(action: :show, status: :see_other) if page.state == "published"
 
-    render :show, locals: { page:, version: }
+    respond_to do |format|
+      format.html { render :show, locals: { page:, version: } }
+    end
   end
 
   private
@@ -74,6 +78,9 @@ end
 
 Details worth noting:
 
+* Rendering inside `respond_to` makes requests for unsupported formats answer
+  406 rather than raising a missing-template error (a 500).
+  `rubocop-katalyst` flags bare `render` calls.
 * `preview` redirects to `show` when there are no draft changes, keeping the
   published URL canonical.
 * Previews expose unpublished content, so `preview` raises
@@ -96,13 +103,13 @@ constraints PageRequest::Constraints do
   end
 end
 
-resolve("Page") { |page, options = {}| [:page, { slug: page.slug, **options }] }
+resolve("Page") { |page, options| [:page, { slug: page.slug, **options }] }
 ```
 
 * `path: ""` removes the `/pages` prefix while keeping `resources` wiring and
   URL helpers.
 * `constraints: { format: :html }` leaves other formats free for other
-  controllers.
+  controllers, and skips the slug lookup for them.
 * `resolve("Page")` makes `url_for(page)` — and therefore the status bar
   links — generate the friendly slug rather than `/pages/:id`.
 
@@ -120,6 +127,12 @@ the controller doesn't repeat the query:
 
 ```ruby
 # app/controllers/concerns/page_request.rb
+
+# Request plumbing for public page routes.
+#
+# Keeps route matching (does a page exist for this slug?) separate from
+# authorisation (can this visitor see it?). The constraint loads the page
+# and stashes it on the Rack request; the controller decides visibility.
 module PageRequest
   PAGE_HEADER = "katalyst.matched.page"
 
@@ -147,8 +160,10 @@ module PageRequest
     end
 
     # Implement constraints API. Routing only — no authorisation.
+    # Rails routes HEAD requests to GET routes, but constraints see the
+    # original verb, so HEAD must be allowed explicitly.
     def match?
-      if request.get? && slug.present? && (self.page = Page.find_by(slug:)).present?
+      if (request.get? || request.head?) && slug.present? && (self.page = Page.find_by(slug:)).present?
         page.published? || request.params[:action] == "preview"
       end
     end
@@ -167,7 +182,9 @@ class PagesController < ApplicationController
   attr_reader :version
 
   def show
-    render locals: { page:, version: }
+    respond_to do |format|
+      format.html { render locals: { page:, version: } }
+    end
   end
 
   def preview
@@ -175,7 +192,9 @@ class PagesController < ApplicationController
 
     return redirect_to(action: :show, status: :see_other) if page.state == "published"
 
-    render :show, locals: { page:, version: }
+    respond_to do |format|
+      format.html { render :show, locals: { page:, version: } }
+    end
   end
 
   private
@@ -188,6 +207,29 @@ end
 
 The `page` reader comes from the concern, and the view is unchanged from the
 basic example above — only the routing and lookup differ.
+
+The verb check accepts `HEAD` as well as `GET`. Rails serves `HEAD` requests
+from `GET` routes, but the constraint sees the original verb, so checking
+`request.get?` alone answers `HEAD` with a 404 while `GET` returns 200 —
+uptime monitors and link checkers that use `HEAD` then report working pages
+as broken. `HEAD` is the only verb Rails lets through to `GET` routes, so
+this covers every request that can reach the constraint, and keeping a verb
+check guards against a non-`GET` route being added inside the block later.
+
+Every request whose path matches `/:slug` costs one indexed lookup in the
+constraint, including slugs that don't exist. That is why the slug column
+needs a unique index, and another reason to keep static routes above the
+constraint block.
+
+A request spec confirms the constraint is wired correctly:
+
+```ruby
+it "answers HEAD for a published page" do
+  head "/#{create(:page).slug}"
+
+  expect(response).to have_http_status(:ok)
+end
+```
 
 When using this pattern:
 

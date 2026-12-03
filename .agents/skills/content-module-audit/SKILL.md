@@ -87,7 +87,10 @@ or command output), and the doc that defines it.
 - Schema has a `<model>_versions` table with a non-null `parent` reference
   and `nodes` json column, and the model's table has `published_version` and
   `draft_version` references.
-- Model defines a meaningful `to_s`.
+- Model defines a meaningful `to_s`. This is a Katalyst convention (Koi
+  renders records with it in headers, breadcrumbs and links), not a content
+  requirement, so cite Koi's `docs/admin-module-workflow.md` rather than the
+  content docs.
 - If the module is routed by slug: slug presence and uniqueness are
   validated, and the column has a unique database index.
 
@@ -108,6 +111,9 @@ or command output), and the doc that defines it.
   authorisation inside it), explicit static routes sit above the constraint
   block, the constraint is limited to `format: :html`, and only one module
   claims root slugs.
+- If root-level slugs are used: the constraint's verb check accepts `HEAD`
+  as well as `GET` (`request.get? || request.head?`). Checking only
+  `request.get?` makes published pages answer `HEAD` with 404.
 - The controller/view uses `render_content` with `FrontendHelper`, not
   manual iteration of `version.items`.
 
