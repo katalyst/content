@@ -5,5 +5,5 @@
   <%= form.govuk_text_field(:title) %>
   <%= form.govuk_text_field(:slug) %>
 
-  <%= form.button(type: :submit, class: "button") %>
+  <%= form.button("Save", name: :commit, value: :save, class: "button") %>
 <% end %>
